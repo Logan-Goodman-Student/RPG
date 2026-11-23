@@ -1,2 +1,2 @@
-# RPS
-Rock Paper Scissors
+# RPG
+RPG
