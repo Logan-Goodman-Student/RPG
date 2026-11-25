@@ -5,23 +5,43 @@ player.Name = Console.ReadLine() ?? "";
 player.Race = RaceSelect(player.Name);
 player.Stats = StatRoll(player.Name);
 
+foreach (var bonus in GameData.Races[player.Race].AbilityBonuses)
+{
+    player.Stats[bonus.Key] += bonus.Value;
+}
+
+Console.Clear();
+Console.WriteLine($"Scores after {player.Race} bonuses:");
+Console.WriteLine("--------------------------");
+foreach (var stat in player.Stats)
+{
+    int mod = GetModifier(stat.Value);
+    Console.WriteLine($"{stat.Key}: {stat.Value} ({mod:+#;-#;0})");
+}
+Console.WriteLine("\nPress Enter to continue...");
+Console.ReadLine();
+
+player.Alignment = AlignmentSelect(player.Name);
+
 player.Classes.Add(ChooseStartingClass(player.Name));
-Console.WriteLine($"\n{player.Name} is a {player.Race} who is a level {player.Level} {player.Classes[0]}.");
+Console.WriteLine($"\n{player.Name} is a {player.Alignment} {player.Race}, who is a level {player.Level} {player.Classes[0]}.");
 
 // use when needed, not until after Monday most likely..
 // player.Level++;
 // LevelUp(player);
+static int GetModifier(int score) => (int)Math.Floor((score - 10) / 2.0);
+
 static string RaceSelect(string name)
 {
     string[] races = GameData.Races.Keys.ToArray();
     Console.Clear();
 
-    Console.WriteLine("Choose you character's race");
+    Console.WriteLine("Choose your character's race");
     for (int i = 0; i < races.Length; i++)
     {
         Console.WriteLine($"{i + 1}. {races[i]}");
     }
-       while (true)
+    while (true)
     {
         Console.Write($"\nChoose 1-{races.Length}: ");
         string input = (Console.ReadLine() ?? "").Trim();
@@ -108,13 +128,13 @@ static Dictionary<string, int> StatRoll(string name)
         } while (!assigned);
     }
 
-    Console.WriteLine("\nYour final ability scores:");
+    Console.WriteLine("\nYour rolled ability scores (before racial bonuses):");
     Console.WriteLine("--------------------------");
 
     foreach (string stat in statList)
     {
         int score = assignedStats[stat];
-        int modifier = (int)Math.Floor((score - 10) / 2.0);
+        int modifier = GetModifier(score);
         Console.WriteLine($"{stat}: {score} ({modifier:+#;-#;0})");
     }
 
@@ -122,6 +142,43 @@ static Dictionary<string, int> StatRoll(string name)
     Console.ReadLine();
 
     return assignedStats;
+}
+
+static string AlignmentSelect(string name)
+{
+    string[] alignmentList =
+    {
+        "Lawful Good",
+        "Lawful Neutral",
+        "Lawful Evil",
+        "Neutral Good",
+        "True Neutral",
+        "Neutral Evil",
+        "Chaotic Good",
+        "Chaotic Neutral",
+        "Chaotic Evil",
+    };
+
+    Console.Clear();
+    Console.WriteLine($"{name}, choose your alignment:");
+
+    for (int i = 0; i < alignmentList.Length; i++)
+    {
+        Console.WriteLine($"{i + 1}. {alignmentList[i]}");
+    }
+
+    while (true)
+    {
+        Console.Write($"\nChoose 1-{alignmentList.Length}: ");
+        string input = (Console.ReadLine() ?? "").Trim();
+
+        if (int.TryParse(input, out int choice) && choice >= 1 && choice <= alignmentList.Length)
+        {
+            return alignmentList[choice - 1];
+        }
+
+        Console.WriteLine("Invalid selection. Please try again.");
+    }
 }
 
 static string ChooseStartingClass(string name)
@@ -267,6 +324,57 @@ static class GameData
         {
             Speed = 25,
             AbilityBonuses = new() { ["Constitution"] = 2 },
+        },
+        ["Halfling"] = new Race
+        {
+            Speed = 25,
+            AbilityBonuses = new() { ["Dexterity"] = 2 },
+        },
+        ["Tiefling"] = new Race
+        {
+            Speed = 30,
+            AbilityBonuses = new()
+            {
+                ["Charisma"] = 2,
+                ["Intelligence"] = 1,
+            },
+        },
+        ["Orc"] = new Race
+        {
+            Speed = 30,
+            AbilityBonuses = new()
+            {
+                ["Strength"] = 2,
+                ["Constitution"] = 1,
+            },
+        },
+        ["Gnome"] = new Race
+        {
+            Speed = 25,
+            AbilityBonuses = new() { ["Intelligence"] = 2 },
+        },
+        ["Dragonborn"] = new Race
+        {
+            Speed = 30,
+            AbilityBonuses = new()
+            {
+                ["Strength"] = 2,
+                ["Charisma"] = 1,
+            },
+        },
+        ["Aasimar"] = new Race
+        {
+            Speed = 30,
+            AbilityBonuses = new() { ["Charisma"] = 2 },
+        },
+        ["Goliath"] = new Race
+        {
+            Speed = 35,
+            AbilityBonuses = new()
+            {
+                ["Strength"] = 1 + 1,
+                ["Constitution"] = 1,
+            },
         },
     };
 }
