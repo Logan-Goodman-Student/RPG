@@ -13,13 +13,91 @@ class Character
     public int Level = 1;
     public Dictionary<string, int> Stats = new();
     public List<string> Classes = new();
+    public HashSet<string> SkillProficiencies = new();
+
+    public int ProficiencyBonus => 2 + (Level - 1) / 4;
+
+    public int Initiative => Mod("Dexterity");
+
+    public int ArmorClass => 10 + Mod("Dexterity");
+
+    public int MaxHp
+    {
+        get
+        {
+            int hitDie = GameData.Classes[Classes[0]].HitDie;
+            int firstLevel = hitDie + Mod("Constitution");
+            int perLevel = hitDie / 2 + 1 + Mod("Constitution");
+            return firstLevel + (Level - 1) * perLevel;
+        }
+    }
+
+    public int PassivePerception => 10 + SkillBonus("Perception");
+
+    int Mod(string ability) => GetModifier(Stats[ability]);
+
+    public int SaveBonus(string ability)
+    {
+        bool proficient =
+            Classes.Count > 0 && GameData.Classes[Classes[0]].Saves.Contains(ability);
+        return Mod(ability) + (proficient ? ProficiencyBonus : 0);
+    }
+
+    public int SkillBonus(string skill)
+    {
+        int bonus = Mod(GameData.Skills[skill]);
+        if (SkillProficiencies.Contains(skill))
+        {
+            bonus += ProficiencyBonus;
+        }
+        return bonus;
+    }
+
+    public void PrintSheet()
+    {
+        Console.Clear();
+        string line = new string('=', 44);
+
+        Console.WriteLine(line);
+        Console.WriteLine($" {Name.ToUpper()}");
+        Console.WriteLine($" Level {Level} {Race} {string.Join("/", Classes)}");
+        Console.WriteLine($" Alignment: {Alignment}");
+        if (Background != "")
+        {
+            Console.WriteLine($" Background: {Background}");
+        }
+        Console.WriteLine(line);
+
+        Console.WriteLine($" HP {MaxHp,-4} AC {ArmorClass,-4} Init {Initiative:+#;-#;0}");
+        Console.WriteLine(
+            $" Speed {GameData.Races[Race].Speed} ft.   Proficiency {ProficiencyBonus:+#;-#;0}"
+        );
+        Console.WriteLine($" Passive Perception {PassivePerception}");
+
+        Console.WriteLine("\n ABILITIES / SAVES");
+        foreach (var stat in Stats)
+        {
+            bool prof = GameData.Classes[Classes[0]].Saves.Contains(stat.Key);
+            Console.WriteLine(
+                $" {(prof ? "*" : " ")} {stat.Key,-13} {stat.Value,2} ({GetModifier(stat.Value):+#;-#;0})  save {SaveBonus(stat.Key):+#;-#;0}"
+            );
+        }
+
+        Console.WriteLine("\n SKILLS");
+        foreach (string skill in GameData.Skills.Keys)
+        {
+            bool prof = SkillProficiencies.Contains(skill);
+            Console.WriteLine($" {(prof ? "*" : " ")} {skill,-16} {SkillBonus(skill):+#;-#;0}");
+        }
+
+        Console.WriteLine($"\n * = proficient\n{line}");
+    }
 
     public static Character Create()
     {
         Character player = new Character();
 
-        Console.Write("What is your character's name? ");
-        player.Name = Console.ReadLine() ?? "";
+        player.Name = ReadName();
         player.Race = RaceSelect(player.Name);
         player.Stats = StatRoll(player.Name);
 
@@ -45,35 +123,80 @@ class Character
         Console.WriteLine(
             $"\n{player.Name} is a {player.Alignment} {player.Race}, who is a level {player.Level} {player.Classes[0]}."
         );
+        Console.WriteLine("\nPress Enter to see your character sheet...");
+        Console.ReadLine();
+
+        player.PrintSheet();
 
         return player;
     }
 
     static int GetModifier(int score) => (int)Math.Floor((score - 10) / 2.0);
 
-    static string RaceSelect(string name)
+    static string ReadName()
     {
-        string[] races = GameData.Races.Keys.ToArray();
-        Console.Clear();
-
-        Console.WriteLine("Choose your character's race");
-        for (int i = 0; i < races.Length; i++)
-        {
-            Console.WriteLine($"{i + 1}. {races[i]}");
-        }
         while (true)
         {
-            Console.Write($"\nChoose 1-{races.Length}: ");
+            Console.Write("What is your character's name? ");
+            string name = (Console.ReadLine() ?? "").Trim();
+
+            if (name.Length > 0 && name.Length <= 30)
+            {
+                return name;
+            }
+
+            Console.WriteLine("Please enter a name between 1 and 30 characters.");
+        }
+    }
+
+    static string ChooseFromList(string title, string[] options)
+    {
+        Console.Clear();
+        Console.WriteLine(title);
+        for (int i = 0; i < options.Length; i++)
+        {
+            Console.WriteLine($"{i + 1}. {options[i]}");
+        }
+
+        while (true)
+        {
+            Console.Write($"\nChoose 1-{options.Length}: ");
             string input = (Console.ReadLine() ?? "").Trim();
 
-            if (int.TryParse(input, out int choice) && choice >= 1 && choice <= races.Length)
+            if (int.TryParse(input, out int choice) && choice >= 1 && choice <= options.Length)
             {
-                return races[choice - 1];
+                return options[choice - 1];
             }
 
             Console.WriteLine("Invalid selection. Please try again.");
         }
     }
+
+    static string RaceSelect(string name) =>
+        ChooseFromList("Choose your character's race", GameData.Races.Keys.ToArray());
+
+    static string AlignmentSelect(string name) =>
+        ChooseFromList(
+            $"{name}, choose your alignment:",
+            new[]
+            {
+                "Lawful Good",
+                "Lawful Neutral",
+                "Lawful Evil",
+                "Neutral Good",
+                "True Neutral",
+                "Neutral Evil",
+                "Chaotic Good",
+                "Chaotic Neutral",
+                "Chaotic Evil",
+            }
+        );
+
+    static string ChooseStartingClass(string name) =>
+        ChooseFromList(
+            $"{name}, choose your starting class:",
+            GameData.ClassPrimary.Keys.ToArray()
+        );
 
     static Dictionary<string, int> StatRoll(string name)
     {
@@ -164,73 +287,6 @@ class Character
         return assignedStats;
     }
 
-    static string AlignmentSelect(string name)
-    {
-        string[] alignmentList =
-        {
-            "Lawful Good",
-            "Lawful Neutral",
-            "Lawful Evil",
-            "Neutral Good",
-            "True Neutral",
-            "Neutral Evil",
-            "Chaotic Good",
-            "Chaotic Neutral",
-            "Chaotic Evil",
-        };
-
-        Console.Clear();
-        Console.WriteLine($"{name}, choose your alignment:");
-
-        for (int i = 0; i < alignmentList.Length; i++)
-        {
-            Console.WriteLine($"{i + 1}. {alignmentList[i]}");
-        }
-
-        while (true)
-        {
-            Console.Write($"\nChoose 1-{alignmentList.Length}: ");
-            string input = (Console.ReadLine() ?? "").Trim();
-
-            if (
-                int.TryParse(input, out int choice)
-                && choice >= 1
-                && choice <= alignmentList.Length
-            )
-            {
-                return alignmentList[choice - 1];
-            }
-
-            Console.WriteLine("Invalid selection. Please try again.");
-        }
-    }
-
-    static string ChooseStartingClass(string name)
-    {
-        string[] classes = GameData.ClassPrimary.Keys.ToArray();
-
-        Console.Clear();
-        Console.WriteLine($"{name}, choose your starting class:");
-
-        for (int i = 0; i < classes.Length; i++)
-        {
-            Console.WriteLine($"{i + 1}. {classes[i]}");
-        }
-
-        while (true)
-        {
-            Console.Write($"\nChoose 1-{classes.Length}: ");
-            string input = (Console.ReadLine() ?? "").Trim();
-
-            if (int.TryParse(input, out int choice) && choice >= 1 && choice <= classes.Length)
-            {
-                return classes[choice - 1];
-            }
-
-            Console.WriteLine("Invalid selection. Please try again.");
-        }
-    }
-
     public void LevelUp()
     {
         Console.WriteLine($"\n{Name} reached level {Level}!");
@@ -297,6 +353,47 @@ class Race
 
 static class GameData
 {
+    public record ClassInfo(int HitDie, string[] Saves);
+
+    public static readonly Dictionary<string, ClassInfo> Classes = new()
+    {
+        ["Artificer"] = new(8, new[] { "Constitution", "Intelligence" }),
+        ["Barbarian"] = new(12, new[] { "Strength", "Constitution" }),
+        ["Bard"] = new(8, new[] { "Dexterity", "Charisma" }),
+        ["Cleric"] = new(8, new[] { "Wisdom", "Charisma" }),
+        ["Druid"] = new(8, new[] { "Intelligence", "Wisdom" }),
+        ["Fighter"] = new(10, new[] { "Strength", "Constitution" }),
+        ["Monk"] = new(8, new[] { "Strength", "Dexterity" }),
+        ["Paladin"] = new(10, new[] { "Wisdom", "Charisma" }),
+        ["Ranger"] = new(10, new[] { "Strength", "Dexterity" }),
+        ["Rogue"] = new(8, new[] { "Dexterity", "Intelligence" }),
+        ["Sorcerer"] = new(6, new[] { "Constitution", "Charisma" }),
+        ["Warlock"] = new(8, new[] { "Wisdom", "Charisma" }),
+        ["Wizard"] = new(6, new[] { "Intelligence", "Wisdom" }),
+    };
+
+    public static readonly Dictionary<string, string> Skills = new()
+    {
+        ["Acrobatics"] = "Dexterity",
+        ["Animal Handling"] = "Wisdom",
+        ["Arcana"] = "Intelligence",
+        ["Athletics"] = "Strength",
+        ["Deception"] = "Charisma",
+        ["History"] = "Intelligence",
+        ["Insight"] = "Wisdom",
+        ["Intimidation"] = "Charisma",
+        ["Investigation"] = "Intelligence",
+        ["Medicine"] = "Wisdom",
+        ["Nature"] = "Intelligence",
+        ["Perception"] = "Wisdom",
+        ["Performance"] = "Charisma",
+        ["Persuasion"] = "Charisma",
+        ["Religion"] = "Intelligence",
+        ["Sleight of Hand"] = "Dexterity",
+        ["Stealth"] = "Dexterity",
+        ["Survival"] = "Wisdom",
+    };
+
     public static readonly Dictionary<string, string> ClassPrimary = new()
     {
         ["Artificer"] = "Intelligence",
